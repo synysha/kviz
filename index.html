@@ -44,6 +44,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:9px 6px;border-bottom:1p
 .cats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:8px}
 .cat{border-radius:14px;padding:12px;min-height:84px;display:flex;flex-direction:column;justify-content:space-between;color:#fff;font-weight:700;background:linear-gradient(145deg,var(--c1),var(--c2));text-shadow:0 1px 3px rgba(0,0,0,.45)}.cat i{font-style:normal;font-size:1.8em}
 .avs{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:8px 0}.av{display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:2px solid transparent;border-radius:14px;padding:6px 2px;cursor:pointer;color:var(--tx);font:inherit;font-size:.8em}.av img{width:100%;max-width:64px;aspect-ratio:1;border-radius:50%}.av.on{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 22%,var(--card))}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{font:inherit;font-size:.85em;padding:7px 12px;border-radius:99px;border:1.5px solid var(--bd);background:var(--card);color:var(--tx);cursor:pointer}.chip.on{background:linear-gradient(180deg,color-mix(in srgb,var(--ac) 80%,#fff),var(--ac));color:var(--acT);border-color:var(--ac);font-weight:650}
 .ava{width:1.5em;height:1.5em;border-radius:50%;vertical-align:-.4em;object-fit:cover}
 @media(orientation:landscape){.qgrid{display:grid;grid-template-columns:1fr 1.1fr;gap:16px;align-items:center}.qgrid .q{margin-top:.1em}.cats{grid-template-columns:repeat(5,1fr)}}
 @media(orientation:landscape) and (max-height:520px){body{padding-bottom:64px}#app{padding:6px calc(env(safe-area-inset-right,0px) + 14px) 6px calc(env(safe-area-inset-left,0px) + 14px)}.bar{display:none}.card{padding:10px;margin:6px 0}.q{font-size:1.3em;margin:.1em 0 .3em}.opt{padding:7px 11px;margin:4px 0;font-size:.95em}h2{font-size:1.15em}.btn{padding:9px 14px;margin:4px 6px 4px 0}.mu{font-size:.8em}.cat{min-height:60px;padding:8px}.prog{margin-bottom:6px}#nav{bottom:calc(env(safe-area-inset-bottom,0px) + 6px);padding:3px;border-radius:18px}#nav button{flex-direction:row;justify-content:center;gap:6px;padding:6px 4px;font-size:.8em}#nav button svg{width:20px;height:20px}}
@@ -70,9 +71,9 @@ function table(){const rows=Object.entries(P).map(([id,p])=>({id,p,tot:total(p)}
  const rs=[0,1,2,3,4].filter(r=>bDone(r));
  return`<div class="scroll"><table><tr><th>Hráč</th>${rs.map(r=>`<th>K${r+1}</th>`).join("")}<th>Spolu</th></tr>${rows.map(x=>`<tr><td>${nm(x.p)}${x.id===uid?" (ty)":""}</td>${rs.map(r=>`<td>${roundPts(x.p,r)}</td>`).join("")}<td class="tot">${x.tot}</td></tr>`).join("")}</table></div>`}
 function save(){try{localStorage.setItem("kviz_name",me.name)}catch(e){}if(mode==="solo")return;writing=writing.then(()=>fbSet("players/"+uid,JSON.parse(JSON.stringify(me)))).catch(()=>{})}
-function setState(s){const n=Object.assign({deck:S.deck||null,bonus:S.bonus||null,aud:S.aud||null},s);if(mode==="solo"){S=n;lastKey="";render();return}fbSet("game/state",n).catch(()=>{})}
+function setState(s){const n=Object.assign({deck:S.deck||null,bonus:S.bonus||null,aud:S.aud||null,cm:S.cm||null,cats:S.cats||null},s);if(mode==="solo"){S=n;lastKey="";render();return}fbSet("game/state",n).catch(()=>{})}
 function next(){const{ph,r,qi}=S;
- if(ph==="lobby")return setState(Object.assign({ph:"q",r:0,qi:0,t0:Date.now()},makeDeck(S.aud)));
+ if(ph==="lobby")return setState(Object.assign({ph:"q",r:0,qi:0,t0:Date.now()},makeDeck(S.aud,S.cm,S.cats)));
  if(ph==="q")return setState({ph:"rev",r,qi});
  if(ph==="rev")return setState(qi<9?{ph:"q",r,qi:qi+1,t0:Date.now()}:{ph:"b",r,qi:9,t0:Date.now()});
  if(ph==="b")return setState({ph:"brev",r,qi:9});
@@ -97,7 +98,7 @@ function setTvPlay(b){try{localStorage.setItem("kviz_tvplay",b?"1":"0")}catch(e)
 function answeredCount(key){return Object.values(P).filter(p=>p.a&&p.a[key]!=null).length}
 function view(){const tv=mode==="tv";const{ph,r,qi}=S;const n=Object.keys(P).length;let h="";
  const head=`<div class="bar"><h1 class="brand">Rodinný kvíz</h1><span class="mu">${tv?"TV":nm(me)}</span></div>`;
- if(ph==="lobby"){const kid=S.aud==="k";h=`<div class="card"><h2>Typ kvízu</h2>${(1)?`<div class="row"><button class="btn ${kid?"":"alt"}" onclick="setAud('k')">🧒 Detský (12–15 rokov)</button><button class="btn ${kid?"alt":""}" onclick="setAud('d')">🧑 Dospelý</button></div>`:`<p><b>${kid?"🧒 Detský (12–15 rokov)":"🧑 Dospelý"}</b></p>`}<p class="mu">Detský: len otázky vhodné pre deti 12–15 rokov. Dospelý: všetky otázky. Témy sa vyžrebujú náhodne pri štarte.</p></div><div class="card"><h2>Hráči (${n})</h2>${Object.entries(P).map(([id,p])=>`<span class="pill" style="${(mode==="solo"||conn().includes(id))?"":"opacity:.45"}">${nm(p)}</span>`).join("")||'<span class="mu">Zatiaľ nikto. Otvorte odkaz na telefónoch a pridajte sa.</span>'}<p class="mu">5 kôl × 10 otázok + bonusový tip v každom kole.</p></div>`}
+ if(ph==="lobby"){const kid=S.aud==="k";h=`<div class="card"><h2>Typ kvízu</h2>${(1)?`<div class="row"><button class="btn ${kid?"":"alt"}" onclick="setAud('k')">🧒 Detský (12–15 rokov)</button><button class="btn ${kid?"alt":""}" onclick="setAud('d')">🧑 Dospelý</button></div>`:`<p><b>${kid?"🧒 Detský (12–15 rokov)":"🧑 Dospelý"}</b></p>`}<p class="mu">Detský: len otázky vhodné pre deti 12–15 rokov. Dospelý: všetky otázky. Témy sa vyžrebujú náhodne pri štarte.</p></div><div class="card"><h2>Kategórie</h2><div class="row"><button class="btn ${S.cm?"alt":""}" onclick="setCats('r')">🎲 Náhodné</button><button class="btn ${S.cm?"":"alt"}" onclick="setCats('c')">✋ Vyberiem sám</button></div>${S.cm?`<p class="mu">Vyber najviac 10 kategórií (vybrané ${(S.cats||[]).filter(t=>topicOK(t,kid)).length}/10). Zvyšok sa doplní náhodne, v kvíze bude vždy 10 tém po 5 otázok.</p><div class="chips">${TOPICS.map((t,i)=>i).filter(i=>topicOK(i,kid)).map(i=>`<button class="chip ${(S.cats||[]).includes(i)?"on":""}" onclick="toggleCat(${i})">${esc(TOPICS[i][0])}</button>`).join("")}</div>`:`<p class="mu">Témy sa vyžrebujú náhodne: 10 tém, z každej 5 otázok.</p>`}</div><div class="card"><h2>Hráči (${n})</h2>${Object.entries(P).map(([id,p])=>`<span class="pill" style="${(mode==="solo"||conn().includes(id))?"":"opacity:.45"}">${nm(p)}</span>`).join("")||'<span class="mu">Zatiaľ nikto. Otvorte odkaz na telefónoch a pridajte sa.</span>'}<p class="mu">5 kôl × 10 otázok + bonusový tip v každom kole.</p></div>`}
  else if(ph==="q"||ph==="rev"){const Q=getQ(r,qi),key=r+"_"+qi,mine=me.a[key];
   const optsH=Q.opts.map((o,k)=>{let c="opt";if(ph==="rev"){if(o.i===0)c+=" ok";else if(!tv&&mine===o.i)c+=" bad"}else if(!tv&&mine===o.i)c+=" sel";
    return`<button class="${c}" ${(tv&&!tvPlays())||ph==="rev"?"disabled":`onclick="ans('${key}',${o.i})"`}><span class="l">${L[k]}.</span><span class="t">${esc(o.t)}</span></button>`}).join("");
@@ -148,12 +149,15 @@ function makeQR(){const el=$("#qr");if(!el)return;el.innerHTML="";if(window.QRCo
 function copyLink(){try{navigator.clipboard.writeText(shareUrl())}catch(e){}}
 function shareLink(){navigator.share({title:"Rodinný kvíz",url:shareUrl()}).catch(()=>{})}
 function rename(){const v=nameDraft.trim();if(!v)return;me.name=v;save();lastKey="";render()}
-function makeDeck(aud){let used;try{used=JSON.parse(localStorage.getItem("kviz_used")||"{}")}catch(e){used={}}
+function topicOK(t,kid){const T=TOPICS[t][1];return typeof T==="function"||T.filter(q=>!kid||q.split("|")[5]!=="A").length>=5}
+function setCats(m){if(S.ph!=="lobby")return;setState({ph:"lobby",r:0,qi:0,cm:m==="c"?1:null,cats:m==="c"?(S.cats||null):null})}
+function toggleCat(i){if(S.ph!=="lobby"||!S.cm)return;const c=(S.cats||[]).slice(),k=c.indexOf(i);if(k>=0)c.splice(k,1);else if(c.length<10)c.push(i);setState({ph:"lobby",r:0,qi:0,cm:1,cats:c.length?c:null})}
+function makeDeck(aud,cm,cats){let used;try{used=JSON.parse(localStorage.getItem("kviz_used")||"{}")}catch(e){used={}}
  const kid=aud==="k";
  const sh=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
  const elig=t=>{const T=TOPICS[t][1];return typeof T==="function"?null:T.map((x,i)=>i).filter(i=>!kid||T[i].split("|")[5]!=="A")};
  const cand=TOPICS.map((_,i)=>i).filter(t=>{const e=elig(t);return e===null||e.length>=5});
- const tops=sh(cand).slice(0,10),deck=[];
+ const pick=(cm&&Array.isArray(cats))?cats.filter(t=>cand.includes(t)).slice(0,10):[];const tops=sh(pick.concat(sh(cand.filter(t=>!pick.includes(t))).slice(0,10-pick.length))),deck=[];
  tops.forEach(t=>{const e=elig(t);let picks;
   if(e===null)picks=[0,1,2,3,4].map(()=>Math.floor(Math.random()*1e9)+1);
   else{const u=used["t"+t]||[];let pool=e.filter(i=>!u.includes(i));if(pool.length<5){used["t"+t]=[];pool=e}
