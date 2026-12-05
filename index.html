@@ -56,7 +56,7 @@ const nm=p=>avh(p.av)+' '+esc(p.name);
 const esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
 function getQ(r,qi){const sl=(S.deck&&S.deck[r*10+qi])||[2*r+(qi<5?0:1),qi%5];const t=TOPICS[sl[0]]||TOPICS[0];const p=(typeof t[1]==="function"?t[1](sl[1]):t[1][sl[1]%t[1].length]).split("|");let seed=(r*10+qi+1)*7919,idx=[0,1,2,3];
  for(let i=3;i>0;i--){seed=(seed*16807)%2147483647;const j=seed%(i+1);[idx[i],idx[j]]=[idx[j],idx[i]]}
- return{topic:t[0],q:p[0],opts:idx.map(i=>({i,t:p[1+i]}))}}
+ return{song:(()=>{const t=p.slice(5).find(x=>x&&x.indexOf("S:")===0);if(!t)return null;const a=t.slice(2).split(" – ");return{artist:a[0],title:a[1]}})(),music:(p.slice(5).find(x=>x&&x.indexOf("M:")===0)||"").slice(2)||null,topic:t[0],q:p[0],opts:idx.map(i=>({i,t:p[1+i]}))}}
 const AVS=[['nova','Nova'],['leo','Leo'],['mia','Mia'],['sam','Sam'],['chloe','Chloe'],['tom','Tom'],['zoe','Zoe'],['max','Max'],['ivy','Ivy'],['dave','Dave']],CC=[['#6b4a35','#3e2a1d'],['#7d7f86','#4b4d55'],['#a58a5c','#6d5632'],['#b05a3c','#702f1d'],['#2f7d55','#1a4a31'],['#6b3f7a','#3a2145'],['#8a7355','#554530'],['#2f6f8f','#1b4259'],['#9a6a2a','#5e3d13'],['#4a6a80','#2a3f4f'],['#7a4a6a','#45283c']];
 let PR={},phKey="",phT=0,bc=0,RS=null,RP={},lastMulti=null,avDraft='nova',db=false,tab="quiz",uid,mode=null,S={ph:"lobby",r:0,qi:0},P={},me={name:"",a:{},g:{}},nameDraft="",guessDraft="",lastKey="",writing=Promise.resolve();
 const bn=r=>BONUS[(S.bonus&&S.bonus[r]!=null)?S.bonus[r]:r]||BONUS[0];
@@ -101,7 +101,7 @@ function view(){const tv=mode==="tv";const{ph,r,qi}=S;const n=Object.keys(P).len
  else if(ph==="q"||ph==="rev"){const Q=getQ(r,qi),key=r+"_"+qi,mine=me.a[key];
   const optsH=Q.opts.map((o,k)=>{let c="opt";if(ph==="rev"){if(o.i===0)c+=" ok";else if(!tv&&mine===o.i)c+=" bad"}else if(!tv&&mine===o.i)c+=" sel";
    return`<button class="${c}" ${(tv&&!tvPlays())||ph==="rev"?"disabled":`onclick="ans('${key}',${o.i})"`}><span class="l">${L[k]}.</span><span class="t">${esc(o.t)}</span></button>`}).join("");
-  const info=(mode!=="solo"&&ph==="q"?`<p class="mu">Odpovedalo ${expected().filter(id=>P[id].a&&P[id].a[key]!=null).length} z ${expected().length}${(tv&&tvPlays()&&mine!=null)?" · tvoja odpoveď je zapísaná":""}</p>`:"")+(ph==="rev"?`<p>${tv?"Správne odpovedali: "+(Object.values(P).filter(p=>p.a[key]===0).map(p=>nm(p)).join(", ")||"nikto"):(mine===0?"✅ Správne!":mine==null?"Neodpovedal si.":"❌ Nesprávne.")}</p>`:"")+(((tv||mode==="solo")&&voiceOn()&&ph==="q")?`<button class="btn alt" onclick="speakQ()">🔊 Prečítať znova</button>`:"");
+  const info=(mode!=="solo"&&ph==="q"?`<p class="mu">Odpovedalo ${expected().filter(id=>P[id].a&&P[id].a[key]!=null).length} z ${expected().length}${(tv&&tvPlays()&&mine!=null)?" · tvoja odpoveď je zapísaná":""}</p>`:"")+(ph==="rev"?`<p>${tv?"Správne odpovedali: "+(Object.values(P).filter(p=>p.a[key]===0).map(p=>nm(p)).join(", ")||"nikto"):(mine===0?"✅ Správne!":mine==null?"Neodpovedal si.":"❌ Nesprávne.")}</p>`:"")+(((Q.music||Q.song)&&ph==="q")?`<button class="btn alt" onclick="${(tv||mode==="solo")?"speakQ()":"playClipCur()"}">🎵 Prehrať úryvok</button><p class="mu" id="clipst"></p>${(tv||mode==="solo")?"":`<p class="mu">Hudba hrá z TV, tu si ju môžeš pustiť aj sám.</p>`}`:(((tv||mode==="solo")&&voiceOn()&&ph==="q")?`<button class="btn alt" onclick="speakQ()">🔊 Prečítať znova</button>`:""));
   h=`<div class="card"><div class="prog"><i style="width:${(r*10+qi+1)*2}%"></i></div><div class="mu">Kolo ${r+1}/5 · Otázka ${qi+1}/10 · ${Q.topic}${(mode!=="solo"&&ph==="q"&&S.t0)?` · <span id="cd">⏱ ${Math.max(0,QT-Math.floor((Date.now()-S.t0)/1000))}</span>`:""}</div><div class="qgrid"><div><div class="q">${esc(Q.q)}</div>${info}</div><div>${optsH}</div></div></div>`}
  else if(ph==="b"||ph==="brev"){const B=bn(r);
   h=`<div class="card"><div class="mu">Kolo ${r+1} · Bonusová tipovačka</div><div class="q">${esc(B[0])}</div>`;
@@ -176,18 +176,43 @@ function ls(k,d){try{const v=localStorage.getItem(k);return v==null?d:v}catch(e)
 function voiceOn(){const v=ls("kviz_voice",null);return v==null?(mode==="tv"||mode==="solo"):v==="1"}
 function vopts(){return ls("kviz_vopts","1")==="1"}
 function vrate(){return parseFloat(ls("kviz_vrate","1"))||1}
-function speak(t){try{const ss=window.speechSynthesis;if(!ss||!t)return;ss.cancel();const u=new SpeechSynthesisUtterance(t.replace(/×/g," krát ").replace(/−/g," mínus ").replace(/\+/g," plus ").replace(/%/g," percent "));const v=ss.getVoices().find(x=>/^sk/i.test(x.lang));u.lang=v?v.lang:"sk-SK";if(v)u.voice=v;u.rate=vrate();ss.speak(u)}catch(e){}}
+let spk=0;
+function speak(t,cb){const id=++spk;let done=false;const fin=()=>{if(done||id!==spk)return;done=true;if(cb)cb()};try{const ss=window.speechSynthesis;if(!ss||!t){fin();return}ss.cancel();const u=new SpeechSynthesisUtterance(t.replace(/×/g," krát ").replace(/−/g," mínus ").replace(/\+/g," plus ").replace(/%/g," percent "));const v=ss.getVoices().find(x=>/^sk/i.test(x.lang));u.lang=v?v.lang:"sk-SK";if(v)u.voice=v;u.rate=vrate();u.onend=fin;u.onerror=fin;ss.speak(u);if(cb)setTimeout(fin,6000)}catch(e){fin()}}
+let AC=null,mnodes=[];
+function noteHz(n){const m=/^([A-G])(#|b)?(\d)$/.exec(n);const base={C:0,D:2,E:4,F:5,G:7,A:9,B:11}[m[1]]+(m[2]==="#"?1:m[2]==="b"?-1:0);return 440*Math.pow(2,(12*(parseInt(m[3])+1)+base-69)/12)}
+function stopMelody(){mnodes.forEach(o=>{try{o.stop()}catch(e){}});mnodes=[];stopSong()}
+function playMelody(key){const M=typeof MEL!=="undefined"&&MEL[key];if(!M)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==="suspended")AC.resume();stopMelody();let t=AC.currentTime+0.12;const beat=60/M.bpm;M.seq.split(" ").forEach(tok=>{const[n,d]=tok.split(":");const dur=parseFloat(d)*beat;if(n!=="R"){const o=AC.createOscillator(),g=AC.createGain();o.type="triangle";o.frequency.value=noteHz(n);g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(0.4,t+0.02);g.gain.exponentialRampToValueAtTime(0.001,t+dur*0.95);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+dur);mnodes.push(o)}t+=dur})}catch(e){}}
+const PV={};let au=null,clipTok=0;
+const SILENT="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+function nrm(s){return String(s||"").toLowerCase().replace(/[^a-z0-9]/g,"")}
+function itunes(artist,title){const key=artist+"|"+title;if(PV[key])return PV[key];
+ return PV[key]=new Promise((res,rej)=>{const cb="itcb"+Math.random().toString(36).slice(2),s=document.createElement("script");
+  const clean=()=>{clearTimeout(to);try{delete window[cb]}catch(e){}if(s.remove)s.remove()};const to=setTimeout(()=>{clean();rej(new Error("timeout"))},8000);
+  window[cb]=d=>{clean();const rs=(d&&d.results)||[],a=nrm(artist),t=nrm(title);const hit=rs.find(x=>x.previewUrl&&nrm(x.artistName).includes(a)&&nrm(x.trackName).includes(t))||rs.find(x=>x.previewUrl&&nrm(x.trackName).includes(t));hit?res(hit.previewUrl):rej(new Error("none"))};
+  s.onerror=()=>{clean();rej(new Error("net"))};s.src="https://itunes.apple.com/search?term="+encodeURIComponent(artist+" "+title)+"&media=music&entity=song&limit=10&callback="+cb;document.head.appendChild(s)}).catch(e=>{delete PV[key];throw e})}
+function stopSong(){clipTok++;try{if(au)au.pause()}catch(e){}}
+function clipSt(t){const e=document.getElementById&&document.getElementById("clipst");if(e)e.textContent=t}
+function playSong(s){stopMelody();const tok=++clipTok;clipSt("⏳ Načítavam ukážku…");
+ itunes(s.artist,s.title).then(url=>{if(tok!==clipTok)return;au=au||new Audio();au.src=url;au.currentTime=0;return Promise.resolve(au.play()).then(()=>{if(tok!==clipTok)return;clipSt("🎵 Hrá ukážka");setTimeout(()=>{if(tok===clipTok){au.pause();clipSt("Ukážka skončila. Stlač Prehrať úryvok pre opakovanie.")}},13000)})}).catch(()=>{if(tok===clipTok)clipSt("⚠️ Ukážka sa nenačítala (skontroluj internet). Interpret: "+s.artist)})}
+function playClip(Q){if(Q.song)playSong(Q.song);else if(Q.music)playMelody(Q.music)}
+function playClipCur(){playClip(getQ(S.r,S.qi))}
+function prefetchNext(){if(!S.deck)return;for(let d=1;d<=2;d++){const i=S.r*10+S.qi+d;if(i>=50)break;const sl=S.deck[i];if(!sl)continue;const t=TOPICS[sl[0]];if(t&&typeof t[1]!=="function"){const m=t[1][sl[1]%t[1].length].split("|").slice(5).find(x=>x&&x.indexOf("S:")===0);if(m){const a=m.slice(2).split(" – ");itunes(a[0],a[1]).catch(()=>{})}}}}
+function musicNow(){if(S.ph!=="q")return null;const Q=getQ(S.r,S.qi);return(Q.music||Q.song)?Q:null}
+function playIntro(){const Q=musicNow();if(!Q)return false;const go=()=>playClip(Q);if(voiceOn()&&window.speechSynthesis)speak("Otázka "+(S.qi+1)+". Počúvajte úryvok.",go);else go();return true}
 function voiceText(){const{ph,r,qi}=S;if(ph==="q"||ph==="rev"){const Q=getQ(r,qi);if(ph==="q"){let t="Otázka "+(qi+1)+". "+Q.q;if(vopts())t+=" "+Q.opts.map((o,k)=>L[k]+", "+o.t+".").join(" ");return t}const c=Q.opts.find(o=>o.i===0);return "Správna odpoveď: "+c.t}
  if(ph==="b")return "Bonusová otázka. "+bn(r)[0];if(ph==="brev")return "Správna odpoveď je "+bn(r)[1];return ""}
-function maybeSpeak(){if(tab!=="quiz"||!voiceOn()||!["q","rev","b","brev"].includes(S.ph))return;const k=S.ph+S.r+S.qi+(S.deck?1:0);if(k===spoken)return;spoken=k;speak(voiceText())}
-function speakQ(){spoken="";speak(voiceText())}
+function maybeSpeak(){if(tab!=="quiz")return;if(S.ph!=="q")stopMelody();if(!["q","rev","b","brev"].includes(S.ph))return;const k=S.ph+S.r+S.qi+(S.deck?1:0);if(k===spoken)return;
+ if((mode==="tv"||mode==="solo")&&S.ph==="q")prefetchNext();
+ if(S.ph==="q"&&musicNow()){if(mode!=="tv"&&mode!=="solo")return;spoken=k;playIntro();return}
+ if(!voiceOn())return;spoken=k;speak(voiceText())}
+function speakQ(){spoken="";if(playIntro())return;speak(voiceText())}
 function setVoice(on){try{localStorage.setItem("kviz_voice",on?"1":"0")}catch(e){}if(!on&&window.speechSynthesis)window.speechSynthesis.cancel();spoken="";lastKey="";render()}
 function toggleOpts(){try{localStorage.setItem("kviz_vopts",vopts()?"0":"1")}catch(e){}lastKey="";render()}
 function setRate(r){try{localStorage.setItem("kviz_vrate",String(r))}catch(e){}lastKey="";render()}
 function testVoice(){speak("Ahoj! Takto budem čítať otázky vášho rodinného kvízu.")}
 function voiceInfo(){const ss=window.speechSynthesis;if(!ss)return"Tento prehliadač nepodporuje čítanie nahlas.";return ss.getVoices().some(x=>/^sk/i.test(x.lang))?"Slovenský hlas je k dispozícii.":"Slovenský hlas sa nenašiel, použije sa predvolený (môže mať cudzí prízvuk). Na telefóne ho doinštaluj v nastaveniach hlasu a čítania."}
 function voiceCard(){const on=voiceOn(),rt=vrate();return`<div class="card"><h2>Čítanie nahlas</h2><div class="row"><button class="btn ${on?"":"alt"}" onclick="setVoice(1)">🔊 Zapnuté</button><button class="btn ${on?"alt":""}" onclick="setVoice(0)">🔇 Vypnuté</button></div><div class="row"><button class="btn ${vopts()?"":"alt"}" onclick="toggleOpts()">${vopts()?"✓ ":""}Čítať aj možnosti A–D</button></div><p class="mu">Rýchlosť</p><div class="row"><button class="btn ${rt<1?"":"alt"}" onclick="setRate(0.85)">Pomaly</button><button class="btn ${rt===1?"":"alt"}" onclick="setRate(1)">Normálne</button><button class="btn ${rt>1?"":"alt"}" onclick="setRate(1.15)">Rýchlo</button></div><button class="btn alt" onclick="testVoice()">▶ Vyskúšať hlas</button><p class="mu">${voiceInfo()}</p><p class="mu">Najlepšie na telefóne s TV alebo v hre pre jedného hráča. Na iPhone vypni tichý režim.</p></div>`}
-function start(){db=true;try{if(window.speechSynthesis)window.speechSynthesis.onvoiceschanged=()=>{if(tab==="settings"){lastKey="";render()}}}catch(e){}if(document.addEventListener)document.addEventListener('click',()=>{try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;window.speechSynthesis.speak(u)}catch(e){}},{once:true});try{uid=localStorage.getItem("kviz_uid");if(!uid){uid="p"+Math.random().toString(36).slice(2,10);localStorage.setItem("kviz_uid",uid)}
+function start(){db=true;try{if(window.speechSynthesis)window.speechSynthesis.onvoiceschanged=()=>{if(tab==="settings"){lastKey="";render()}}}catch(e){}if(document.addEventListener)document.addEventListener('click',()=>{try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;window.speechSynthesis.speak(u)}catch(e){}try{au=au||new Audio();au.src=SILENT;const pr=au.play();if(pr&&pr.catch)pr.catch(()=>{})}catch(e){}},{once:true});try{uid=localStorage.getItem("kviz_uid");if(!uid){uid="p"+Math.random().toString(36).slice(2,10);localStorage.setItem("kviz_uid",uid)}
  me.name=localStorage.getItem("kviz_name")||"";nameDraft=me.name;avDraft=localStorage.getItem("kviz_av");if(!AVS.some(x=>x[0]===avDraft))avDraft=AVS[0][0];me.av=avDraft;mode=localStorage.getItem("kviz_mode")||null}catch(e){uid="p"+Math.random().toString(36).slice(2,10)}
  render();
  fbListen("game/state",v=>{RS=v||{ph:"lobby",r:0,qi:0};if(mode!=="solo"){S=RS;render()}});
